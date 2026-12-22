@@ -1,5 +1,5 @@
 from pathlib import Path
-from collections.abc import Iterable
+from collections.abc import Generator
 
 import pymupdf
 
@@ -7,7 +7,7 @@ def extract_pdf(
         pdf_path: Path,
         document_id: str,
         source_url: str
-) -> Iterable[dict]:
+) -> Generator[dict, None, None]:
     """PDF에서 페이지별 텍스트와 메타데이터를 추출한다."""
 
     # 파일 존재 여부 확인

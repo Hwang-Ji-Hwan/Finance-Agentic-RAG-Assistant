@@ -6,6 +6,9 @@ from app.ingestion.file_validator import validate_file
 from app.ingestion.pdf_parser import extract_pdf
 from app.ingestion.jsonl_writer import save_jsonl
 
+import tempfile
+from contextlib import closing
+
 def process_document(
         source: dict,
         raw_dir: Path,
@@ -22,22 +25,47 @@ def process_document(
     if not is_valid:
         raise ValueError(f"파일 무결성 검증 실패: {file_path}")
 
-    # PDF 파일 파싱
-    pages = extract_pdf(file_path, source["document_id"], source["source_url"])
-
     # JSONL 출력 경로 생성
     output_path = processed_dir / f"{source['document_id']}.jsonl"
 
-    # JSONL 저장
-    saved_count = save_jsonl(pages, output_path)
+    # 임시 파일을 생성하기 전 전체 출력 디렉토리를 준비
+    output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # 저장 결과 검증
-    if saved_count != source["page_count"]:
-        raise ValueError(
-            f"저장된 페이지 수({saved_count})가 원본 페이지 수({source['page_count']})와 다릅니다."
-        )
-    
-    return saved_count
+    # 임시 파일 경로 초기화
+    # 파일 생성 자체가 실패하는 상황을 고려
+    temp_path = None
+
+    try:
+        # 임시 파일 생성
+        with tempfile.NamedTemporaryFile(
+            dir=output_path.parent, delete=False, suffix=".temp", prefix=source["document_id"] + "_"
+        ) as temp_file:
+            
+            # 생성된 임시 파일의 name을 가져와서 Path 객체로 변환 후, temp_path에 저장
+            temp_path = Path(temp_file.name)
+
+        # PDF Generator 관리
+        with closing(extract_pdf(file_path, source["document_id"], source["source_url"])) as pages:
+
+            # JSONL 저장
+            saved_count = save_jsonl(pages, temp_path)
+
+            # 저장 결과 검증
+            if saved_count != source["page_count"]:
+                raise ValueError(
+                    f"저장된 페이지 수({saved_count})가 원본 페이지 수({source['page_count']})와 다릅니다."
+                )
+        
+        temp_path.replace(output_path)
+                
+        return saved_count
+
+    finally:
+
+        # 임시 파일 경로가 생성된 경우에만 정리함
+        # 정상 교체 후에는 이미 임시 파일이 존재하지 않음
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
 
 def main() -> None:
     """전체 금융 문서 데이터 처리 파이프라인을 실행함."""
