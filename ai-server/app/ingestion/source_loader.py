@@ -26,26 +26,3 @@ def load_sources(csv_path: Path) -> list[dict]:
             sources.append(row)
         
         return sources
-    
-if __name__ == "__main__":
-
-    # 현재 Python 파일을 기준으로 프로젝트 루트 경로를 찾는다.
-    project_root = Path(__file__).resolve().parents[3]
-
-    # sources.csv 파일의 경로를 생성한다.
-    csv_path = project_root / "data" / "sources.csv"
-
-    # 직접 구현한 함수를 호출한다.
-    sources = load_sources(csv_path)
-
-    # 읽어온 문서 개수를 출력한다.
-    print(f"전체 문서 개수: {len(sources)}")
-
-    # 각 문서의 정보를 출력한다.
-    for source in sources:
-        print("-" * 40)
-        print(f"문서 ID: {source['document_id']}")
-        print(f"문서명: {source['title']}")
-        print(f"발행기관: {source['publisher']}")
-        print(f"페이지 수: {source['page_count']}")
-        print(f"페이지 타입: {type(source['page_count'])}")

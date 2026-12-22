@@ -38,36 +38,3 @@ def validate_file(file_path: Path, expected_hash: str) -> bool:
 
     # 실제 해시값과 기대 해시값을 비교하여 결과를 반환한다.
     return actual_hash == expected_hash
-
-if __name__ == "__main__":
-
-    # STEP 1에서 구현한 함수 가져오기
-    from app.ingestion.source_loader import load_sources
-
-    # 프로젝트 루트 경로 설정
-    project_root = Path(__file__).resolve().parents[3]
-
-    # CSV 및 PDF 디렉터리 경로 설정
-    csv_path = project_root / "data" / "sources.csv"
-    raw_dir = project_root / "data" / "raw"
-
-    # CSV 데이터 읽기
-    sources = load_sources(csv_path)
-
-    # 금융 문서를 하나씩 순회한다.
-    for source in sources:
-
-        # PDF 파일 경로 생성
-        file_path = raw_dir / source["file_name"]
-
-        # CSV에 저장된 해시값 가져오기
-        expected_hash = source["file_hash"]
-
-        # 파일 무결성 검증
-        is_valid = validate_file(file_path, expected_hash)
-
-        # 결과 출력
-        print("-" * 50)
-        print(f"문서 ID: {source['document_id']}")
-        print(f"문서명: {source['title']}")
-        print(f"검증 결과: {is_valid}")
