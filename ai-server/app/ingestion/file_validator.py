@@ -1,7 +1,7 @@
 import hashlib
 from pathlib import Path
 
-def calulate_file_hash(file_path: Path) -> str:
+def calculate_file_hash(file_path: Path) -> str:
     """파일의 SHA-256 해시값을 계산한다."""
 
     # 파일 존재 여부 확인
@@ -34,7 +34,7 @@ def validate_file(file_path: Path, expected_hash: str) -> bool:
     """파일의 해시값을 검증한다."""
 
     # 파일의 실제 해시값을 계산한다.
-    actual_hash = calulate_file_hash(file_path)
+    actual_hash = calculate_file_hash(file_path)
 
     # 실제 해시값과 기대 해시값을 비교하여 결과를 반환한다.
     return actual_hash == expected_hash
