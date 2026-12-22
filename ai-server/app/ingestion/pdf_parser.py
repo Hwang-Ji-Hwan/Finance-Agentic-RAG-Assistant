@@ -15,10 +15,10 @@ def extract_pdf(
         raise FileNotFoundError(f"PDF 파일을 찾을 수 없습니다: {pdf_path}")
     
     # with 문을 사용해서 PDF 파일을 열고, doucment 객체에 할당
-    with pymupdf.open(pdf_path) as doucument:
+    with pymupdf.open(pdf_path) as document:
 
         # page_number에는 순번(1번 부터), page에는 페이지 객체가 할당된다.
-        for page_number, page in enumerate(doucument, start=1):
+        for page_number, page in enumerate(document, start=1):
 
             # 페이지에 텍스트를 추출
             text = page.get_text().strip()
