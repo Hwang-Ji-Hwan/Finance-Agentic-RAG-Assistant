@@ -7,7 +7,7 @@ def calculate_file_hash(file_path: Path) -> str:
     # 파일 존재 여부 확인
     if not file_path.exists():
         raise FileNotFoundError(f"파일을 찾을 수 없습니다: {file_path}")
-    
+
     # SHA-256 해시 객체 생성
     sha256 = hashlib.sha256()
 

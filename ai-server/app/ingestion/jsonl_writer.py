@@ -27,5 +27,5 @@ def save_jsonl(
             file.write(json_line + "\n")
 
             count += 1
-        
+
     return count

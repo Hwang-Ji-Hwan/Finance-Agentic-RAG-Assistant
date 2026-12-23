@@ -5,7 +5,7 @@ import pytest
 from app.ingestion import run_ingestion
 
 def test_mock_validation_failure(monkeypatch, tmp_path):
-    
+
     # 1. Arrange
     # 테스트용 문서 메타데이터
     source = {
@@ -29,7 +29,7 @@ def test_mock_validation_failure(monkeypatch, tmp_path):
     )
 
     # 2. Act & Assert
-    with pytest.raises(ValueError, match="파일 무결성 검증 실패"): 
+    with pytest.raises(ValueError, match="파일 무결성 검증 실패"):
         run_ingestion.process_document(source, raw_dir, processed_dir)
-    
+
     mock_validate.assert_called_once()

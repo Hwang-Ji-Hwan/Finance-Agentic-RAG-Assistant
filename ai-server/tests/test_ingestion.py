@@ -37,7 +37,7 @@ def sample_document(tmp_path):
 
         # PDF 파일 저장
         document.save(pdf_path)
-    
+
     # 테스트용 SHA-256 생성
     file_hash = hashlib.sha256(
         pdf_path.read_bytes()
@@ -70,7 +70,7 @@ def test_process_document_success(sample_document):
     assert saved_count == 1
     assert output_path.exists()
     assert output_path.stat().st_size > 0
-    
+
     text = output_path.read_text(encoding="utf-8")
     lines = text.splitlines()
 
@@ -105,7 +105,7 @@ def test_file_not_found(sample_document):
     # 2. Act & Assert - 예외 발생 검증
     with pytest.raises(FileNotFoundError, match=r"^파일을 찾을 수 없습니다:"):
         process_document(source, raw_dir, processed_dir)
-    
+
     assert not output_path.exists()
 
 def test_invalid_file_hash(sample_document):
@@ -118,7 +118,7 @@ def test_invalid_file_hash(sample_document):
 
     with pytest.raises(ValueError, match="파일 무결성 검증 실패"):
         process_document(source, raw_dir, processed_dir)
-    
+
     assert not output_path.exists()
 
 def test_page_count_mismatch(sample_document):
@@ -131,7 +131,7 @@ def test_page_count_mismatch(sample_document):
 
     with pytest.raises(ValueError, match="저장된 페이지 수"):
         process_document(source, raw_dir, processed_dir)
-    
+
     # 임시 .temp 파일도 남아 있지 않은지 확인
     files = list(processed_dir.glob("*.temp"))
 
@@ -177,7 +177,7 @@ def test_disk_full_error(sample_document, monkeypatch):
 
     # 최초 정상 파일 확인
     assert output_path.exists()
-    assert output_path.stat().st_size > 0 
+    assert output_path.stat().st_size > 0
 
     # 기존 정상 데이터 보관
     original_content = output_path.read_bytes()
@@ -227,7 +227,7 @@ def test_replace_failure(sample_document, monkeypatch):
     output_path = processed_dir / f"{source['document_id']}.jsonl"
 
     assert output_path.exists()
-    assert output_path.stat().st_size > 0 
+    assert output_path.stat().st_size > 0
 
     # 기존 정상 데이터 보관
     original_content = output_path.read_bytes()
@@ -245,7 +245,7 @@ def test_replace_failure(sample_document, monkeypatch):
 
     assert output_path.exists()
     current_content = output_path.read_bytes()
-    
+
     # 4. Assert - 결과 검증
     assert exc_info.value.errno == errno.EACCES
     mock_replace.assert_called_once()
@@ -265,7 +265,7 @@ def test_generator_failure(sample_document, monkeypatch):
     output_path = processed_dir / f"{source['document_id']}.jsonl"
 
     assert output_path.exists()
-    assert output_path.stat().st_size > 0 
+    assert output_path.stat().st_size > 0
 
     # 기존 정상 데이터 보관
     original_content = output_path.read_bytes()
@@ -287,7 +287,7 @@ def test_generator_failure(sample_document, monkeypatch):
             }
         yield page_data
         raise RuntimeError("PDF 파싱 실패")
-    
+
     monkeypatch.setattr(run_ingestion, "extract_pdf", fake_extract_pdf)
 
     with pytest.raises(RuntimeError, match="PDF 파싱 실패"):
@@ -302,7 +302,7 @@ def test_generator_failure(sample_document, monkeypatch):
 
 def test_generator_cleanup(sample_document, monkeypatch):
     """저장 중 장애 발생 시 Generator가 명시적으로 정리되어야 한다."""
-    
+
     # 1. Arrange - 테스트 데이터 준비
     source, raw_dir, processed_dir = sample_document
 
@@ -324,7 +324,7 @@ def test_generator_cleanup(sample_document, monkeypatch):
     def fake_save_jsonl(records, output_path):
         next(records)
         raise RuntimeError("JSONL 저장 실패")
-    
+
     # 4. Generator 참조 유지
     generator = fake_extract_pdf()
 
@@ -336,7 +336,7 @@ def test_generator_cleanup(sample_document, monkeypatch):
     # 5. 장애 발생
     with pytest.raises(RuntimeError, match="JSONL 저장 실패"):
         process_document(source, raw_dir, processed_dir)
-    
+
     mock_extract.assert_called_once()
     assert closed is True
     files = list(processed_dir.glob("*.temp"))
@@ -362,7 +362,7 @@ def test_process_document_idempotency(sample_document):
 
     for _ in range(2):
         current_count = process_document(source, raw_dir, processed_dir)
-        
+
         assert current_count == original_count == source["page_count"]
         assert output_path.exists()
 
@@ -378,4 +378,3 @@ def test_process_document_idempotency(sample_document):
     assert not files, f"임시 파일이 남아 있습니다: {files}"
 
 
-        

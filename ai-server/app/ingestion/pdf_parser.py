@@ -13,7 +13,7 @@ def extract_pdf(
     # 파일 존재 여부 확인
     if not pdf_path.exists():
         raise FileNotFoundError(f"PDF 파일을 찾을 수 없습니다: {pdf_path}")
-    
+
     # with 문을 사용해서 PDF 파일을 열고, doucment 객체에 할당
     with pymupdf.open(pdf_path) as document:
 

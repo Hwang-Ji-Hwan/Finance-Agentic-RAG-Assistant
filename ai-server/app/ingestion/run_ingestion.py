@@ -40,7 +40,7 @@ def process_document(
         with tempfile.NamedTemporaryFile(
             dir=output_path.parent, delete=False, suffix=".temp", prefix=source["document_id"] + "_"
         ) as temp_file:
-            
+
             # 생성된 임시 파일의 name을 가져와서 Path 객체로 변환 후, temp_path에 저장
             temp_path = Path(temp_file.name)
 
@@ -55,9 +55,9 @@ def process_document(
                 raise ValueError(
                     f"저장된 페이지 수({saved_count})가 원본 페이지 수({source['page_count']})와 다릅니다."
                 )
-        
+
         temp_path.replace(output_path)
-                
+
         return saved_count
 
     finally:
@@ -96,11 +96,11 @@ def main() -> None:
             success_count += 1
             total_page_count += saved_count
             print(f"[성공] 문서 ID: {document_id}, 저장된 페이지 수: {saved_count}")
-        
+
         except (OSError, ValueError, pymupdf.FileDataError) as e:
             failure_count += 1
             print(f"[실패] 문서 ID: {document_id}, 오류: {e}")
-    
+
     print("=" * 50)
     print(f"전체 문서: {len(sources)}개")
     print(f"성공 문서: {success_count}개")
