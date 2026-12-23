@@ -1,9 +1,14 @@
 import hashlib
 import json
+from pathlib import Path
 
 import pymupdf
 import pytest
+import errno
 
+from unittest.mock import Mock
+
+from app.ingestion import run_ingestion
 from app.ingestion.run_ingestion import process_document
 
 @pytest.fixture
@@ -158,3 +163,219 @@ def test_preserve_existing_file(sample_document):
 
     files = list(processed_dir.glob("*.temp"))
     assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+def test_disk_full_error(sample_document, monkeypatch):
+    """디스크 용량 부족 시 기존 정상 파일을 보존해야 한다."""
+
+    # 1. Arrange - 테스트 데이터 준비
+    source, raw_dir, processed_dir = sample_document
+
+    # 최초 정상 처리
+    process_document(source, raw_dir, processed_dir)
+
+    output_path = processed_dir / f"{source['document_id']}.jsonl"
+
+    # 최초 정상 파일 확인
+    assert output_path.exists()
+    assert output_path.stat().st_size > 0 
+
+    # 기존 정상 데이터 보관
+    original_content = output_path.read_bytes()
+
+    # 재처리하려는 데이터의 출처 변경
+    source["source_url"] = "https://example.com/updated.pdf"
+
+    # Mock 객체 생성
+    mock_save = Mock(
+        side_effect=OSError(
+            errno.ENOSPC,
+            "No space left on device"
+        )
+    )
+
+    monkeypatch.setattr(
+        run_ingestion,
+        "save_jsonl",
+        mock_save
+    )
+
+    # 3. Act - 장애발생
+    with pytest.raises(OSError) as exc_info:
+        process_document(source, raw_dir, processed_dir)
+
+    assert output_path.exists()
+
+    current_content = output_path.read_bytes()
+
+    # 4. Assert - 결과 검증
+    assert exc_info.value.errno == errno.ENOSPC
+    mock_save.assert_called_once()
+    assert original_content == current_content
+
+    files = list(processed_dir.glob("*.temp"))
+    assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+def test_replace_failure(sample_document, monkeypatch):
+    """최종 파일 교체 실패 시 기존 정상 파일을 보존해야한다."""
+
+    # 1. Arrange - 테스트 데이터 준비
+    source, raw_dir, processed_dir = sample_document
+
+    # 최초 정상 처리
+    process_document(source, raw_dir, processed_dir)
+
+    output_path = processed_dir / f"{source['document_id']}.jsonl"
+
+    assert output_path.exists()
+    assert output_path.stat().st_size > 0 
+
+    # 기존 정상 데이터 보관
+    original_content = output_path.read_bytes()
+
+    # 재처리할 데이터의 출처 변경
+    source["source_url"] = "https://example.com/updated.pdf"
+
+    # 2. Mock - 파일 교체 장애 준비
+    mock_replace = Mock(side_effect=PermissionError(errno.EACCES, "PermissionError"))
+    monkeypatch.setattr(Path, "replace", mock_replace)
+
+    # 3. Act - 장애발생
+    with pytest.raises(PermissionError) as exc_info:
+        process_document(source, raw_dir, processed_dir)
+
+    assert output_path.exists()
+    current_content = output_path.read_bytes()
+    
+    # 4. Assert - 결과 검증
+    assert exc_info.value.errno == errno.EACCES
+    mock_replace.assert_called_once()
+    assert original_content == current_content
+    files = list(processed_dir.glob("*.temp"))
+    assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+def test_generator_failure(sample_document, monkeypatch):
+    """Generator 순회 중 장애 발생 시 기존 정상 파일을 보존해야 한다."""
+
+    # 1. Arrange - 테스트 데이터 준비
+    source, raw_dir, processed_dir = sample_document
+
+    # 최초 정상 처리
+    process_document(source, raw_dir, processed_dir)
+
+    output_path = processed_dir / f"{source['document_id']}.jsonl"
+
+    assert output_path.exists()
+    assert output_path.stat().st_size > 0 
+
+    # 기존 정상 데이터 보관
+    original_content = output_path.read_bytes()
+
+    # 재처리할 데이터의 출처 변경
+    source["source_url"] = "https://example.com/updated.pdf"
+
+    # 2. 테스트용 Generator 구현
+    def fake_extract_pdf(pdf_path, document_id, source_url):
+        test_text = "Test Message"
+
+        page_data = {
+                "document_id": document_id,
+                "source_url": source_url,
+                "page_number": 1,
+                "text": test_text.strip(),
+                "char_count": len(test_text),
+                "is_empty": False
+            }
+        yield page_data
+        raise RuntimeError("PDF 파싱 실패")
+    
+    monkeypatch.setattr(run_ingestion, "extract_pdf", fake_extract_pdf)
+
+    with pytest.raises(RuntimeError, match="PDF 파싱 실패"):
+        process_document(source, raw_dir, processed_dir)
+
+    assert output_path.exists()
+    current_content = output_path.read_bytes()
+
+    assert original_content == current_content
+    files = list(processed_dir.glob("*.temp"))
+    assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+def test_generator_cleanup(sample_document, monkeypatch):
+    """저장 중 장애 발생 시 Generator가 명시적으로 정리되어야 한다."""
+    
+    # 1. Arrange - 테스트 데이터 준비
+    source, raw_dir, processed_dir = sample_document
+
+    # Generator 종료 여부를 확인하는 변수
+    closed = False
+
+    # 2. 테스트용 Generator 구현
+    def fake_extract_pdf():
+        nonlocal closed
+
+        try:
+            yield {"page_number": 1}
+            yield {"page_number": 2}
+
+        finally:
+            closed = True
+
+    # 3. 저장 중 장애를 발생시키는 함수 구현
+    def fake_save_jsonl(records, output_path):
+        next(records)
+        raise RuntimeError("JSONL 저장 실패")
+    
+    # 4. Generator 참조 유지
+    generator = fake_extract_pdf()
+
+    mock_extract = Mock(return_value=generator)
+
+    monkeypatch.setattr(run_ingestion, "extract_pdf", mock_extract)
+    monkeypatch.setattr(run_ingestion, "save_jsonl", fake_save_jsonl)
+
+    # 5. 장애 발생
+    with pytest.raises(RuntimeError, match="JSONL 저장 실패"):
+        process_document(source, raw_dir, processed_dir)
+    
+    mock_extract.assert_called_once()
+    assert closed is True
+    files = list(processed_dir.glob("*.temp"))
+    assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+def test_process_document_idempotency(sample_document):
+    """동일한 문서를 반복 처리해도 동일한 결과를 유지해야 한다."""
+
+    # 1. Arrange - 테스트 데이터 준비
+    source, raw_dir, processed_dir = sample_document
+    original_count = process_document(source, raw_dir, processed_dir)
+    output_path = processed_dir / f"{source['document_id']}.jsonl"
+
+    assert output_path.exists()
+    assert output_path.stat().st_size > 0
+
+    # 기존 정상 데이터 보관
+    original_content = output_path.read_bytes()
+
+    # 실제 라인 수와 page_count 비교
+    lines = original_content.splitlines()
+    assert len(lines) == source["page_count"]
+
+    for _ in range(2):
+        current_count = process_document(source, raw_dir, processed_dir)
+        
+        assert current_count == original_count == source["page_count"]
+        assert output_path.exists()
+
+        current_content = output_path.read_bytes()
+        assert current_content == original_content
+
+        assert len(current_content.splitlines()) == source["page_count"]
+
+    jsonl_files = list(processed_dir.glob("*.jsonl"))
+    assert len(jsonl_files) == 1
+
+    files = list(processed_dir.glob("*.temp"))
+    assert not files, f"임시 파일이 남아 있습니다: {files}"
+
+
+        
