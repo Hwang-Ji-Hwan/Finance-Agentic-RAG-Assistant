@@ -34,7 +34,7 @@ PDF에서 페이지별 텍스트 및 메타데이터를 추출 (Generator)
     ↓
 추출된 데이터를 임시 파일에 JSONL 형식으로 순차 저장
     ↓
-저장된 JSONL 레코드 수와 sources.csv의 page_count를 비교
+저장된 JSONL 레코드 수와 sources.csv의 page_count를 비교
     ↓
 검증 성공 시 임시 파일로 최종 JSONL 파일 교체 (Atomic Write)
     ↓
@@ -69,14 +69,14 @@ uv run --locked python -m app.ingestion.run_ingestion
 ### 5. 출력 데이터
 
 ```json
-    {
-        "document_id": 문서 id,
-        "source_url": 원본 url,
-        "page_number": 페이지 번호,
-        "text": 텍스트 내용,
-        "char_count": 단어 개수,
-        "is_empty": 텍스트 존재 유무
-    }
+{
+  "document_id": "DOC001",
+  "source_url": "https://example.com/document.pdf",
+  "page_number": 1,
+  "text": "Finance RAG",
+  "char_count": 11,
+  "is_empty": false
+}
 ```
 
 ### 6. 실행 결과
