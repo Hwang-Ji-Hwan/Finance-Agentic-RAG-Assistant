@@ -1,0 +1,28 @@
+# service: 실행할 컨테이너 서비스 정의(db, ai-server, backend, frontend)
+services:
+  postgres:
+    # 도커 이미지
+    image: pgvector/pgvector:pg17
+
+    environment:
+      # db 환경 변수
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    # 호스트 포트 환경 변수 : 컨테이너 내부 포트
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
+    # volume: 데이터 영속성, 컨테이너를 제거했다가 다시 생성해도 volume이 유지되면 저장된 금융 문서와 임베딩을 다시 사용가능
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    # 컨테이너가 실행 중이어도 PostgresSQL이 아직 접속 요청 중일 수 있음 -> pg_isready로 db 연결 상태 확인
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
