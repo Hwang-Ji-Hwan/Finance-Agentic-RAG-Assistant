@@ -73,26 +73,27 @@ def cosine_similarity(query_vector: np.ndarray, embeddings: np.ndarray) -> np.nd
     return np.clip(scores, -1.0, 1.0)
 
 def search_top_k(query: str, model: SentenceTransformer, embeddings: np.ndarray, metadata: list[dict], top_k: int = 5) -> list[dict]:
-    """사용자 질문과 가장 유사한 상위 K개 청크를 검색한다."""
+    """사용자 질문을 임베딩하고 Numpy 검색을 수행한다."""
+
+    query_vector = embed_query(query, model)
+
+    return search_by_vector(query_vector, embeddings, metadata, top_k)
+
+def search_by_vector(query_vector: np.ndarray, embeddings: np.ndarray, metadata: list[dict], top_k: int = 5) -> list[dict]:
+    """질문 벡터를 이용해 Numpy Top-k 검색을 수행한다."""
+
     if top_k <= 0:
         raise ValueError("top_k는 양수여야 합니다.")
 
     if len(metadata) != embeddings.shape[0]:
         raise ValueError("벡터와 메타데이터 개수가 일치하지 않습니다.")
 
-    # 사용자 질문 임베딩
-    query_vector = embed_query(query, model)
-
-    # 코사인 유사도 계산
     scores = cosine_similarity(query_vector, embeddings)
 
-    # 검색할 청크 개수
     k = min(top_k, len(scores))
 
-    # 유사도 내림차순 정렬
     top_indices = np.argsort(-scores, kind="stable")[:k]
 
-    # 검색 결과 저장
     results = []
 
     for rank, index in enumerate(top_indices, start=1):
